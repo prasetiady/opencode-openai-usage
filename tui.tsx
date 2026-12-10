@@ -101,19 +101,29 @@ function UsageStatus(props: { context: Context }) {
   const secondary = () => usage()?.rate_limit?.secondary_window
   const theme = props.context.theme
 
+  // Label column width: "Session" is the longest label. The reset line starts under the bar.
+  const LABEL = 7
+
   function UsageWindow(props: { label: string; window: Window }) {
     const percent = () => Math.max(0, Math.min(100, props.window.used_percent))
     const color = () => percent() >= 90 ? theme.text.feedback.warning.base : theme.text.base
+    const reset = () => timeLeft(props.window.reset_at - now() / 1000)
     return (
       <box flexDirection="column" gap={0}>
-        <box flexDirection="row" justifyContent="space-between">
-          <text fg={theme.text.base}>{props.label}</text>
-          <text fg={color()}>{Math.round(percent())}%</text>
+        <box flexDirection="row" gap={1}>
+          <box width={LABEL} flexShrink={0}>
+            <text fg={theme.text.base}>{props.label}</text>
+          </box>
+          <box height={1} flexGrow={1} backgroundColor={theme.border.base}>
+            <box height={1} width={`${percent()}%`} backgroundColor={color()} />
+          </box>
+          <box width={4} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+            <text fg={color()}>{Math.round(percent())}%</text>
+          </box>
         </box>
-        <box height={1} width="100%" backgroundColor={theme.border.base}>
-          <box height={1} width={`${percent()}%`} backgroundColor={color()} />
+        <box paddingLeft={LABEL + 1}>
+          <text fg={theme.text.muted}>{percent() >= 100 ? `Limit reached, resets in ${reset()}` : `Resets in ${reset()}`}</text>
         </box>
-        <text fg={theme.text.muted}>Resets in {timeLeft(props.window.reset_at - now() / 1000)}</text>
       </box>
     )
   }
@@ -124,7 +134,7 @@ function UsageStatus(props: { context: Context }) {
       <Show when={primary()}>{(item) => <UsageWindow label="Session" window={item()} />}</Show>
       <Show when={secondary()}>{(item) => <UsageWindow label="Weekly" window={item()} />}</Show>
       <Show when={stale() && updatedAt()}>
-        {(at) => <text fg={theme.text.muted}>Could not refresh. Updated {timeLeft((now() - at()) / 1000)} ago.</text>}
+        {(at) => <text fg={theme.text.muted}>Updated {timeLeft((now() - at()) / 1000)} ago</text>}
       </Show>
       <Show when={status()}><text fg={theme.text.muted}>{status()}</text></Show>
     </box>
