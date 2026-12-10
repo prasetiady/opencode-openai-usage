@@ -39,6 +39,8 @@ async function fetchUsage(context: Context, signal: AbortSignal): Promise<Usage>
       ...(typeof accountID === "string" ? { "ChatGPT-Account-Id": accountID } : {}),
     },
   })
+  // An expired or revoked login gets its own message, so it does not look like an outage.
+  if (response.status === 401 || response.status === 403) throw new Error("Sign in to OpenAI again to show limits")
   if (!response.ok) throw new Error(`Usage request failed (${response.status})`)
   const usage = (await response.json()) as Usage
   for (const window of [usage.rate_limit?.primary_window, usage.rate_limit?.secondary_window]) {
@@ -53,6 +55,8 @@ function UsageStatus(props: { context: Context }) {
   const [usage, setUsage] = createSignal<Usage>()
   const [status, setStatus] = createSignal("Loading usage…")
   const [now, setNow] = createSignal(Date.now())
+  const [updatedAt, setUpdatedAt] = createSignal<number>()
+  const [stale, setStale] = createSignal(false)
   let controller: AbortController | undefined
   let disposed = false
 
@@ -64,12 +68,18 @@ function UsageStatus(props: { context: Context }) {
       const result = await fetchUsage(props.context, controller.signal)
       if (!disposed) {
         setUsage(result)
+        setUpdatedAt(Date.now())
+        setStale(false)
         setStatus(result.rate_limit?.primary_window || result.rate_limit?.secondary_window ? "" : "No limits reported")
       }
     } catch (error) {
       if (!disposed) {
-        setUsage(undefined)
-        setStatus(error instanceof Error && error.message.startsWith("Sign in") ? error.message : "Usage unavailable")
+        const signIn = error instanceof Error && error.message.startsWith("Sign in")
+        // A failed refresh keeps the last numbers and says how old they are. Only a login problem clears them.
+        if (signIn || !usage()) {
+          setUsage(undefined)
+          setStatus(signIn ? (error as Error).message : "Usage unavailable")
+        } else setStale(true)
       }
     } finally {
       clearTimeout(timeout)
@@ -113,6 +123,9 @@ function UsageStatus(props: { context: Context }) {
       <text fg={theme.text.base}><b>Limits</b></text>
       <Show when={primary()}>{(item) => <UsageWindow label="Session" window={item()} />}</Show>
       <Show when={secondary()}>{(item) => <UsageWindow label="Weekly" window={item()} />}</Show>
+      <Show when={stale() && updatedAt()}>
+        {(at) => <text fg={theme.text.muted}>Could not refresh. Updated {timeLeft((now() - at()) / 1000)} ago.</text>}
+      </Show>
       <Show when={status()}><text fg={theme.text.muted}>{status()}</text></Show>
     </box>
   )

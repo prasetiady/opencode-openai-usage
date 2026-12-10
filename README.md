@@ -1,6 +1,6 @@
 # OpenCode OpenAI usage widget
 
-An OpenCode TUI plugin that shows your ChatGPT (Codex) rate limits in the session sidebar: the **Session** and **Weekly** windows, how much of each you used, and when each resets.
+An OpenCode terminal user interface (TUI) plugin that shows your ChatGPT (Codex) rate limits in the session sidebar: the **Session** and **Weekly** windows, how much of each you used, and when each resets.
 
 ![The widget in the OpenCode sidebar: a Limits section with a Session bar at 6% that resets in 32 minutes and a Weekly bar at 3% that resets in 19 hours 20 minutes](docs/screenshot.png)
 
