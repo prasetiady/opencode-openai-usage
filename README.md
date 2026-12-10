@@ -6,8 +6,7 @@ Shows your ChatGPT (Codex) **Session** and **Weekly** rate limits in the OpenCod
 
 ## Requirements
 
-- OpenCode 2.x, signed in to OpenAI with a ChatGPT account. With an API key, the widget shows "Sign in to OpenAI to show limits".
-- Git access to this private repository, for example through `gh auth login`.
+OpenCode 2.x, signed in to OpenAI with a ChatGPT account. With an API key, the widget shows "Sign in to OpenAI to show limits".
 
 ## Install
 
