@@ -11,30 +11,27 @@ OpenCode 2.x, signed in to OpenAI with a ChatGPT account. With an API key, the w
 ## Install
 
 ```sh
-opencode plugin add github:prasetiady/opencode-openai-usage#main
+opencode plugin add github:prasetiady/opencode-openai-usage#v0.0.1
 ```
 
 Then restart OpenCode. The command adds the plugin to `~/.config/opencode/cli.json`.
 
 ## Update and remove
 
-OpenCode checks `main` for a new version at startup and every 24 hours. To update now, run:
+The install stays on the release tag that you name. OpenCode does not update it on its own. To move to a newer release, remove the old tag and add the new one:
 
 ```sh
-opencode plugin update
+opencode plugin remove github:prasetiady/opencode-openai-usage#v0.0.1
+opencode plugin add github:prasetiady/opencode-openai-usage#<new tag>
 ```
 
-To remove the widget, run:
-
-```sh
-opencode plugin remove github:prasetiady/opencode-openai-usage#main
-```
+The [releases page](https://github.com/prasetiady/opencode-openai-usage/releases) lists the tags. To remove the widget, run only the first command.
 
 ## Develop
 
-1. In `~/.config/opencode/cli.json`, replace `github:prasetiady/opencode-openai-usage#main` with the absolute path of your checkout.
+1. In `~/.config/opencode/cli.json`, replace `github:prasetiady/opencode-openai-usage#v0.0.1` with the absolute path of your checkout.
 2. Edit `tui.tsx`, then restart OpenCode.
-3. When you finish, put `github:prasetiady/opencode-openai-usage#main` back.
+3. When you finish, put `github:prasetiady/opencode-openai-usage#v0.0.1` back.
 
 ## How it works
 
