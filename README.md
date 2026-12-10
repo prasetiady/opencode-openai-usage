@@ -8,40 +8,37 @@ An OpenCode TUI plugin that shows your ChatGPT (Codex) rate limits in the sessio
 
 - OpenCode 2.x.
 - OpenCode signed in to OpenAI with a ChatGPT account (OAuth). The widget reads that login. With an API key, it shows "Sign in to OpenAI to show limits".
-- Bun or Node.
+- Git access to this repository. It is private, so sign in first, for example with `gh auth login`.
 
 ## Install
 
-1. Clone this repository:
+1. To install the widget, run:
 
 	```sh
-	git clone https://github.com/prasetiady/opencode-openai-usage.git
+	opencode plugin add github:prasetiady/opencode-openai-usage#main
 	```
 
-2. Run the installer:
+2. Restart OpenCode.
 
-	```sh
-	./opencode-openai-usage/install.sh
-	```
-
-3. Restart OpenCode.
-
-The installer does three things in `~/.config/opencode/` (or `$XDG_CONFIG_HOME/opencode/`):
-
-- Copies `tui.tsx` and `package.json` to `plugins/openai-usage/`.
-- Adds `solid-js` and `@opencode-ai/plugin` to the folder's `package.json`.
-- Adds `./plugins/openai-usage` to the `plugins` list in `cli.json`.
-
-Running it again is safe.
+`opencode plugin add` installs the package and adds it to the `plugins` list in `~/.config/opencode/cli.json`.
 
 ## Update
 
-To update, pull the repository and run `install.sh` again.
+The install follows the `main` branch. OpenCode checks for a newer commit when it starts and every 24 hours, and installs it. To update now, run `opencode plugin update`.
 
 ## Uninstall
 
-1. Delete `~/.config/opencode/plugins/openai-usage/`.
-2. Remove `./plugins/openai-usage` from the `plugins` list in `~/.config/opencode/cli.json`.
+To remove the widget, run:
+
+```sh
+opencode plugin remove github:prasetiady/opencode-openai-usage#main
+```
+
+## Develop
+
+1. Remove the installed package, so that OpenCode does not load the widget twice.
+2. Clone this repository to `~/.config/opencode/plugins/openai-usage/`. OpenCode loads a plugin folder there on its own.
+3. Edit `tui.tsx`, then restart OpenCode to see the change.
 
 ## How it works
 
