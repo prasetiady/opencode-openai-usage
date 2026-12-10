@@ -18,9 +18,17 @@ Then restart OpenCode. The command adds the plugin to `~/.config/opencode/cli.js
 
 ## Update and remove
 
-OpenCode checks `main` for a new version at startup and every 24 hours. To update now, run `opencode plugin update`.
+OpenCode checks `main` for a new version at startup and every 24 hours. To update now, run:
 
-To remove the widget, run `opencode plugin remove github:prasetiady/opencode-openai-usage#main`.
+```sh
+opencode plugin update
+```
+
+To remove the widget, run:
+
+```sh
+opencode plugin remove github:prasetiady/opencode-openai-usage#main
+```
 
 ## Develop
 
