@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { Context } from "@opencode/plugin/tui/context"
-import { createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createSignal, onCleanup, Show } from "solid-js"
 const USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
 
 type Window = {
@@ -51,55 +51,95 @@ async function fetchUsage(context: Context, signal: AbortSignal): Promise<Usage>
   return usage
 }
 
-function UsageStatus(props: { context: Context }) {
+const IDLE_POLL = 5 * 60_000
+const TURN_DELAY = 3_000
+const CLOCK_TICK = 15_000
+
+// One poll for the whole plugin. Every sidebar copy reads the same signals, and the poll runs only while a copy is on screen.
+function createUsageStore(context: Context) {
   const [usage, setUsage] = createSignal<Usage>()
   const [status, setStatus] = createSignal("Loading usage…")
   const [now, setNow] = createSignal(Date.now())
   const [updatedAt, setUpdatedAt] = createSignal<number>()
   const [stale, setStale] = createSignal(false)
   let controller: AbortController | undefined
-  let disposed = false
+  let viewers = 0
+  let poll: ReturnType<typeof setInterval> | undefined
+  let clock: ReturnType<typeof setInterval> | undefined
+  let turn: ReturnType<typeof setTimeout> | undefined
 
-  const refreshUsage = async () => {
+  const refresh = async () => {
     if (controller) return
     controller = new AbortController()
     const timeout = setTimeout(() => controller?.abort(), 10_000)
     try {
-      const result = await fetchUsage(props.context, controller.signal)
-      if (!disposed) {
-        setUsage(result)
-        setUpdatedAt(Date.now())
-        setStale(false)
-        setStatus(result.rate_limit?.primary_window || result.rate_limit?.secondary_window ? "" : "No limits reported")
-      }
+      const result = await fetchUsage(context, controller.signal)
+      if (viewers === 0) return
+      setUsage(result)
+      setUpdatedAt(Date.now())
+      setStale(false)
+      setStatus(result.rate_limit?.primary_window || result.rate_limit?.secondary_window ? "" : "No limits reported")
     } catch (error) {
-      if (!disposed) {
-        const signIn = error instanceof Error && error.message.startsWith("Sign in")
-        // A failed refresh keeps the last numbers and says how old they are. Only a login problem clears them.
-        if (signIn || !usage()) {
-          setUsage(undefined)
-          setStatus(signIn ? (error as Error).message : "Usage unavailable")
-        } else setStale(true)
-      }
+      if (viewers === 0) return
+      const signIn = error instanceof Error && error.message.startsWith("Sign in")
+      // A failed refresh keeps the last numbers and says how old they are. Only a login problem clears them.
+      if (signIn || !usage()) {
+        setUsage(undefined)
+        setStatus(signIn ? (error as Error).message : "Usage unavailable")
+      } else setStale(true)
     } finally {
       clearTimeout(timeout)
       controller = undefined
     }
   }
 
-  onMount(() => void refreshUsage())
-  const usageInterval = setInterval(() => void refreshUsage(), 60_000)
-  const clockInterval = setInterval(() => setNow(Date.now()), 15_000)
-  onCleanup(() => {
-    disposed = true
-    clearInterval(usageInterval)
-    clearInterval(clockInterval)
+  const stop = () => {
+    clearInterval(poll)
+    clearInterval(clock)
+    clearTimeout(turn)
+    poll = clock = turn = undefined
     controller?.abort()
-  })
+  }
 
+  return {
+    usage,
+    status,
+    now,
+    updatedAt,
+    stale,
+    /** Starts the poll for the first copy on screen, and stops it when the last copy goes. */
+    watch() {
+      if (viewers++ === 0) {
+        setNow(Date.now())
+        void refresh()
+        poll = setInterval(() => void refresh(), IDLE_POLL)
+        clock = setInterval(() => setNow(Date.now()), CLOCK_TICK)
+      }
+      return () => {
+        if (--viewers === 0) stop()
+      }
+    },
+    /** Usage changes when an agent turn ends. Wait for the count to settle, and fold a burst of turns into one request. */
+    turnEnded() {
+      if (viewers === 0) return
+      clearTimeout(turn)
+      turn = setTimeout(() => void refresh(), TURN_DELAY)
+    },
+    dispose() {
+      viewers = 0
+      stop()
+    },
+  }
+}
+
+type UsageStore = ReturnType<typeof createUsageStore>
+
+function UsageStatus(props: { store: UsageStore; theme: Context["theme"] }) {
+  onCleanup(props.store.watch())
+  const { usage, status, now, updatedAt, stale } = props.store
   const primary = () => usage()?.rate_limit?.primary_window
   const secondary = () => usage()?.rate_limit?.secondary_window
-  const theme = props.context.theme
+  const theme = props.theme
 
   // Label column width: "Session" is the longest label. The reset line starts under the bar.
   const LABEL = 7
@@ -144,9 +184,16 @@ function UsageStatus(props: { context: Context }) {
 export default Plugin.define({
   id: "openai-usage",
   setup(context) {
-    return context.ui.slot({
+    const store = createUsageStore(context)
+    const stopTurns = context.data.on("session.execution.succeeded", () => store.turnEnded())
+    const removeSlot = context.ui.slot({
       append: "sidebar.content",
-      render: () => <UsageStatus context={context} />,
+      render: () => <UsageStatus store={store} theme={context.theme} />,
     })
+    return () => {
+      removeSlot()
+      stopTurns()
+      store.dispose()
+    }
   },
 })
